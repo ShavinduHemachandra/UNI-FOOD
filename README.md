@@ -71,3 +71,106 @@ Valid Community Status? ──(YES)──► Use Community Status
         ▼
 Calculate Weekly Schedule ──────► Use Schedule Status
 (Asia/Colombo, overnight-safe)
+
+Override Expiration Behavior: When an Admin override expires, the system does not jump straight to the default schedule; it evaluates the next priority level (checks for a valid Community Status first, then falls back to the Weekly Schedule).
+
+
+4.2 Voting, Consensus & Anti-Sabotage Rules (Regular Shops Only)
+Rate Limit: A single verified student may submit at most 1 vote per shop per 30 minutes.
+
+Strict Majority Consensus: A shop's community status updates only when:
+
+At least 3 distinct verified students submit the same status (OPEN or CLOSED), AND
+
+That status has strictly more votes than the opposing status (e.g., 3 OPEN vs 2 CLOSED → OPEN wins).
+
+Rolling Window: Votes are counted within a rolling 30-minute window.
+
+No Duplicate Counting: Duplicate votes from the same user account cannot count toward the 3-vote threshold.
+
+Tie / Conflict Handling: If votes are tied (e.g., 3 OPEN vs 3 CLOSED), the system retains the previous confirmed status. If that status has expired, it falls back to the weekly schedule.
+
+Community Status Expiration (TTL): Once confirmed by consensus, a community status remains valid for 60 minutes (community_status_expires_at = confirmed_at + 60 mins). After expiration, the system reverts to the weekly schedule unless a new consensus is reached.
+
+
+4.3 Weekly Schedule, Split Hours & Timezone
+All time calculations must use the Sri Lanka timezone (Asia/Colombo, UTC+05:30).
+
+Each shop supports a weekly schedule allowing:
+
+Multiple opening intervals per day (e.g., 08:00–13:00 and 17:00–22:00).
+
+Closed days (e.g., Tuesday: Closed).
+
+Overnight intervals crossing midnight (e.g., 18:00–02:00 evaluates as OPEN at 01:00).
+
+
+4.4 Home-Cooked Providers Logic
+Home-cooked providers do not use weekly schedules or student status voting.
+
+Each listing displays: Provider name, today's menu items, approximate price range, delivery/pickup area, last_updated timestamp, and availability state (Available Today, Sold Out, or Contact to Confirm).
+
+Updates in v1.0 are Admin-managed via the database console.
+
+
+5. Functional Requirements (FR)
+FR-01 (Dual-Category Browsing): Users can switch between Shops (default) and Home-Cooked tabs without logging in.
+
+FR-02 (Weekly Schedule Engine): Automatically compute OPEN or CLOSED for regular shops using Asia/Colombo timezone, split intervals, and overnight hours.
+
+FR-03 (Search & Filtering): Search by provider name or food item, and filter via quick chips (Open Now ON by default on the Shops tab, Fried Rice, Kottu, Delivery).
+
+FR-04 (Provider Details & Direct Actions): Display full details and direct action buttons for WhatsApp (pre-filled message), Phone Call, and Google Maps.
+
+FR-05 (Shop Status Voting): Allow verified @eng.ruh.ac.lk students to vote Open or Closed on regular shops.
+
+FR-06 (Consensus & TTL Enforcement): Apply the strict 3-vote majority, rolling 30-minute window, conflict handling, and 60-minute TTL rules defined in Section 4.2.
+
+FR-07 (Admin Manual Override): Allow Admin to set manual_override (OPEN or CLOSED) with override_until expiration, falling back through the priority chain upon expiration.
+
+FR-08 (Home-Cooked Daily Listings): Display Admin-managed daily menus, availability tags, and last_updated timestamps for home-cooked providers.
+
+
+6. Non-Functional Requirements (NFR)
+Performance: Largest Contentful Paint (LCP) ≤ 2.5 seconds under a mobile Lighthouse Fast 3G test profile.
+
+Usability: Mobile-first responsive UI with dark mode for late-night viewing. Installable as a PWA (noting that iOS requires manual "Add to Home Screen").
+
+Security & Data Protection:
+
+Google OAuth authentication; no passwords stored.
+
+Server/database-side verification confirming Google authentication success, verified email flag, and exact domain match (eng.ruh.ac.lk).
+
+Database Row-Level Security (RLS) enforces read-only public access, controlled voting for verified users, and Admin-only modification of provider records.
+
+Secret keys (e.g., Supabase service_role key) must never be exposed in the frontend.
+
+Reliability: Fallback to the weekly schedule ensures regular shop listings remain usable without recent votes.
+
+Cost Realism: v1.0 targets free-tier cloud services. Quotas, usage limits, and potential future costs will be evaluated during architecture selection rather than assuming permanent guaranteed zero cost.
+
+
+7. System Use Cases
+UC-01: Finding an Open Shop at Night
+Student opens PWA → Shops tab & Open Now filter active by default → taps Kottu → selects shop → taps WhatsApp or Map.
+
+UC-02: Discovering Today's Home-Cooked Meals
+Student opens PWA → taps Home-Cooked tab → sees Available Today providers → views menu & price range → taps WhatsApp to order.
+
+UC-03: Reporting a Closed Shop (With Consensus & TTL)
+Student signs in with @eng.ruh.ac.lk and votes Closed. When 3 distinct verified students vote Closed (strict majority) within 30 minutes, status changes to Closed for 60 minutes.
+
+UC-04: Edge Case – Tied / Conflicting Votes
+3 students vote Open and 3 vote Closed within 30 minutes → system retains the previous confirmed status (or falls back to the weekly schedule if expired).
+
+UC-05: Edge Case – Admin Override Expires
+Admin override expires → system checks for a valid Community Status → if none exists, evaluates the Weekly Schedule.
+
+
+8. Pilot Target & Next Steps
+Pilot Target: 3–5 local food shops + home-cooked providers around Hapugala and 15–20 student testers over a 1-week User Acceptance Testing (UAT) period.
+
+Completed: Step [1] SRS Review & Final Baseline.
+
+Next Step: Step [2] Technology Stack Selection (Supabase vs Firebase & React vs Vanilla JS).
